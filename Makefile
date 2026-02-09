@@ -1,3 +1,5 @@
+//Bee Bencze
+
 CC = gcc
 
 CFLAGS = -g -Wall -Wextra -Wshadow -Wunreachable-code -Wredundant-decls\
@@ -32,4 +34,6 @@ clean:
 .PHONY: all clean
 
 tar:
-	tar cvfa Lab2_${LOGNAME}.tar.gz *.[ch] [mM]akefile
+	tar cvfa tarasaur
+	
+	${LOGNAME}.tar.gz *.[ch] [mM]akefile
