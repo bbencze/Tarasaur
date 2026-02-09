@@ -1,4 +1,4 @@
-//Bee Bencze
+#Bee Bencze
 
 CC = gcc
 

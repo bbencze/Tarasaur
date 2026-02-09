@@ -14,7 +14,7 @@
 #include <grp.h>
 #include <zlib.h>
 
-#include "tarasaur.h"
+#include "tarasaur-api.h"
 
 #ifndef TRUE
 # define TRUE 1
@@ -93,7 +93,7 @@ int main(int argc, char *argv[]){
                     break;
                 default:
                     fprintf(stderr, "Unknown option provided. Use -h to see valid options\n");
-                    exit(INVALID_CMD_OPTION);
+                    exit(TARASAUR_ERR_INVALID_OPTION);
                     break;
             }
         }
@@ -102,19 +102,19 @@ int main(int argc, char *argv[]){
     //check for no action provided
     if(action == ACTION_NONE){
         fprintf(stderr, "no action given\n");
-        exit(NO_ACTION_GIVEN);
+        exit(TARASAUR_ERR_NO_ACTION);
     }
 
     //check for a filename for actions that need a filename
     if((action == ACTION_TOC_LONG || action == ACTION_TOC_SHORT) && archive_name == NULL){
         fprintf(stderr, "No filename provided for TOC\n");
-        exit(TOC_FAIL);
+        exit(TARASAUR_ERR_TOC);
     }
     
     //check for a filename with validate
     if(action == ACTION_VALIDATE && archive_name == NULL){
         fprintf(stderr, "No file given to validate\n");
-        exit(VALIDATE_ERROR);
+        exit(TARASAUR_ERR_VALIDATE);
     }
     if(is_verbose == TRUE){
         fprintf(stderr, "Starting processing, action to be completed: ");
@@ -155,7 +155,7 @@ int main(int argc, char *argv[]){
         }
         if(fd_archive == -1){
             fprintf(stderr, "Failed to open archive file for writing\n");
-            exit(CREATE_FAIL);
+            exit(TARASAUR_ERR_CREATE);
         }
 
         //=-=-=-=-=-=-=-=-=-=-=
@@ -164,19 +164,19 @@ int main(int argc, char *argv[]){
         //write magic number
         if(write(fd_archive, TARASAUR_MAGIC_NUMBER, strlen(TARASAUR_MAGIC_NUMBER)) != strlen(TARASAUR_MAGIC_NUMBER)){
             fprintf(stderr, "Failed Writing Magic Number\n");
-            exit(CREATE_FAIL);
+            exit(TARASAUR_ERR_CREATE);
         }
 
         //write version number
         if(write(fd_archive, &version, sizeof(version)) != sizeof(version)){
             fprintf(stderr, "Failed Writing Tarasaur Version\n");
-            exit(CREATE_FAIL);
+            exit(TARASAUR_ERR_CREATE);
         }
 
         //write number of members
         if(write(fd_archive, &num_members, sizeof(num_members)) != sizeof(num_members)){
             fprintf(stderr, "Failed Writing number of members\n");
-            exit(CREATE_FAIL);
+            exit(TARASAUR_ERR_CREATE);
         }
 
         curr_off += (strlen(TARASAUR_MAGIC_NUMBER) + sizeof(version) + sizeof(num_members)); //set offset
@@ -217,28 +217,28 @@ int main(int argc, char *argv[]){
                 tail = node;
             }
             //copy data to node
-            strncpy(node->dir.tarasaur_name, filename, TARASAUR_MAX_NAME_LEN); 
+            strncpy(node->dir.name, filename, TARASAUR_MAX_NAME_LEN); 
             if(is_verbose == TRUE){
                 fprintf(stderr, "\tFile name: %s\n", filename);
             }
-            node->dir.tarasaur_size = st.st_size;
+            node->dir.size = st.st_size;
             if(is_verbose == TRUE){
                 fprintf(stderr, "\t\tFile size: %ld\n", st.st_size);
             }
-            node->dir.tarasaur_mode = st.st_mode;
-            node->dir.tarasaur_uid = st.st_uid;
-            node->dir.tarasaur_gid = st.st_gid;
-            node->dir.tarasaur_atim.tv_sec = st.st_atim.tv_sec;
-            node->dir.tarasaur_mtim.tv_sec = st.st_mtim.tv_sec;
-            node->dir.tarasaur_atim.tv_nsec = st.st_atim.tv_nsec;
-            node->dir.tarasaur_mtim.tv_nsec = st.st_mtim.tv_nsec;
+            node->dir.mode = st.st_mode;
+            node->dir.uid = st.st_uid;
+            node->dir.gid = st.st_gid;
+            node->dir.atime.tv_sec = st.st_atim.tv_sec;
+            node->dir.mtime.tv_sec = st.st_mtim.tv_sec;
+            node->dir.atime.tv_nsec = st.st_atim.tv_nsec;
+            node->dir.mtime.tv_nsec = st.st_mtim.tv_nsec;
             file_size = st.st_size;
-            node->dir.tarasaur_data_offset = curr_off + sizeof(uint64_t);
+            node->dir.data_offset = curr_off + sizeof(uint64_t);
 
             //write size of file to archive
             if(write(fd_archive, &file_size, sizeof(file_size)) != sizeof(file_size)){
                 fprintf(stderr, "Error writing file size for file: \"%s\"\n", filename);
-                exit(CREATE_FAIL);
+                exit(TARASAUR_ERR_CREATE);
             }
             curr_off += sizeof(file_size); //update offset
 
@@ -276,7 +276,7 @@ int main(int argc, char *argv[]){
             if (write(fd_archive, &cur->dir, sizeof(cur->dir))
                 != sizeof(tarasaur_directory_t)) {
                 perror("write directory");
-                exit(CREATE_FAIL);
+                exit(TARASAUR_ERR_CREATE);
             }
         }
 
@@ -311,7 +311,7 @@ int main(int argc, char *argv[]){
         }
         if(fd_archive == -1){
             fprintf(stderr, "Failed to open archive file for reading");
-            exit(CREATE_FAIL);
+            exit(TARASAUR_ERR_CREATE);
         }
 
         
@@ -323,7 +323,7 @@ int main(int argc, char *argv[]){
         read(fd_archive, magic_comp, strlen(TARASAUR_MAGIC_NUMBER));
         if(memcmp(TARASAUR_MAGIC_NUMBER, magic_comp, strlen(TARASAUR_MAGIC_NUMBER)) != 0){
             fprintf(stderr, "File has an invalid Magic Number, please ensure it is a valid tarasaur archive\n");
-            exit(BAD_MAGIC);
+            exit(TARASAUR_ERR_BAD_MAGIC);
         }
 
         //verbose message for version check
@@ -334,7 +334,7 @@ int main(int argc, char *argv[]){
         read(fd_archive, &version_comp, sizeof(version_comp));
         if(version_comp != TARASAUR_VERSION){
             fprintf(stderr, "This archive was made with an invalid version of Tarasaur\n");
-            exit(BAD_MAGIC);
+            exit(TARASAUR_ERR_BAD_MAGIC);
         }
         
         read(fd_archive, &members, sizeof(members));
@@ -367,27 +367,27 @@ int main(int argc, char *argv[]){
                 //read directory
                 if(read(fd_archive, &drty_buf, sizeof(drty_buf)) != sizeof(drty_buf)){ 
                     fprintf(stderr, "Failed to read directory for file: %d\n", i);
-                    exit(READ_FAIL);
+                    exit(TARASAUR_ERR_READ);
                 }
 
-                strncpy(name_buf, drty_buf.tarasaur_name, TARASAUR_MAX_NAME_LEN); //copy file name
-                if(lseek(fd_archive, drty_buf.tarasaur_data_offset, SEEK_SET) == -1){ //update offset
+                strncpy(name_buf, drty_buf.name, TARASAUR_MAX_NAME_LEN); //copy file name
+                if(lseek(fd_archive, drty_buf.data_offset, SEEK_SET) == -1){ //update offset
                     fprintf(stderr, "error parsing file data\n");
                     exit(EXIT_FAILURE);
                 }
 
                 
-                data_buf = malloc(drty_buf.tarasaur_size);//allocate memory for metadata
+                data_buf = malloc(drty_buf.size);//allocate memory for metadata
                 if(!data_buf){ //ensure memory was allocated
                     fprintf(stderr, "Failed to allocate data:\n");
                     free(data_buf);
-                    exit(READ_FAIL);
+                    exit(TARASAUR_ERR_READ);
                 }
                 //read data from archive to metadata buffer
-                if(read(fd_archive, data_buf, drty_buf.tarasaur_size) != (ssize_t)drty_buf.tarasaur_size){
+                if(read(fd_archive, data_buf, drty_buf.size) != (ssize_t)drty_buf.size){
                     fprintf(stderr, "Failed to read member size of file: %d\n", i);
                     free(data_buf);
-                    exit(READ_FAIL);
+                    exit(TARASAUR_ERR_READ);
                 }
 
                 //open/create file
@@ -395,20 +395,20 @@ int main(int argc, char *argv[]){
                 if(out_fd == -1){
                     fprintf(stderr, "Error creating file: %s\n", name_buf);
                     free(data_buf);
-                    exit(EXTRACT_FAIL);
+                    exit(TARASAUR_ERR_EXTRACT);
                 }
 
                 //write metadata to output file/stdout
-                written = write(out_fd, data_buf, drty_buf.tarasaur_size);
-                if(written != (ssize_t)drty_buf.tarasaur_size){
+                written = write(out_fd, data_buf, drty_buf.size);
+                if(written != (ssize_t)drty_buf.size){
                     fprintf(stderr, "Failed to write full data to file: %s\n", name_buf);
                     close(out_fd);
                     free(data_buf);
-                    exit(EXTRACT_FAIL);
+                    exit(TARASAUR_ERR_EXTRACT);
                 }
 
                 close(out_fd); //close file
-                chmod(name_buf, drty_buf.tarasaur_mode); //set file permissions
+                chmod(name_buf, drty_buf.mode); //set file permissions
                 free(data_buf);      
                 
             }
@@ -440,13 +440,13 @@ int main(int argc, char *argv[]){
             for(uint32_t i = 0; i < members; i++){
                 if(read(fd_archive, &member_size, sizeof(member_size)) != sizeof(member_size)){
                     perror("Failed to read member size");
-                    exit(READ_FAIL);
+                    exit(TARASAUR_ERR_READ);
                 }
                 
 
                 if(lseek(fd_archive, member_size, SEEK_CUR) == -1){
                     perror("Failed to skip member data");
-                    exit(READ_FAIL);
+                    exit(TARASAUR_ERR_READ);
                 }
             }
 
@@ -457,12 +457,12 @@ int main(int argc, char *argv[]){
                 //read directory to buffer
                 if(read(fd_archive, &drty_buf, sizeof(drty_buf)) != sizeof(drty_buf)){ //copy name into separate buffer to deal with null termination
                     perror("Failed to read directory");
-                    exit(READ_FAIL);
+                    exit(TARASAUR_ERR_READ);
                 }
 
                 memset(name_buffer, 0, sizeof(name_buffer));
                 //copy name to name buffer
-                strncpy(name_buffer, drty_buf.tarasaur_name, TARASAUR_MAX_NAME_LEN);
+                strncpy(name_buffer, drty_buf.name, TARASAUR_MAX_NAME_LEN);
 
 
 
@@ -474,36 +474,36 @@ int main(int argc, char *argv[]){
                     char atime_buf[64];
                     //generate mode string
                     mode_str[0] = '-';
-                    mode_str[1] = (drty_buf.tarasaur_mode & S_IRUSR) ? 'r' : '-';
-                    mode_str[2] = (drty_buf.tarasaur_mode & S_IWUSR) ? 'w' : '-';
-                    mode_str[3] = (drty_buf.tarasaur_mode & S_IXUSR) ? 'x' : '-';
-                    mode_str[4] = (drty_buf.tarasaur_mode & S_IRGRP) ? 'r' : '-';
-                    mode_str[5] = (drty_buf.tarasaur_mode & S_IWGRP) ? 'w' : '-';
-                    mode_str[6] = (drty_buf.tarasaur_mode & S_IXGRP) ? 'x' : '-';
-                    mode_str[7] = (drty_buf.tarasaur_mode & S_IROTH) ? 'r' : '-';
-                    mode_str[8] = (drty_buf.tarasaur_mode & S_IWOTH) ? 'w' : '-';
-                    mode_str[9] = (drty_buf.tarasaur_mode & S_IXOTH) ? 'x' : '-';
+                    mode_str[1] = (drty_buf.mode & S_IRUSR) ? 'r' : '-';
+                    mode_str[2] = (drty_buf.mode & S_IWUSR) ? 'w' : '-';
+                    mode_str[3] = (drty_buf.mode & S_IXUSR) ? 'x' : '-';
+                    mode_str[4] = (drty_buf.mode & S_IRGRP) ? 'r' : '-';
+                    mode_str[5] = (drty_buf.mode & S_IWGRP) ? 'w' : '-';
+                    mode_str[6] = (drty_buf.mode & S_IXGRP) ? 'x' : '-';
+                    mode_str[7] = (drty_buf.mode & S_IROTH) ? 'r' : '-';
+                    mode_str[8] = (drty_buf.mode & S_IWOTH) ? 'w' : '-';
+                    mode_str[9] = (drty_buf.mode & S_IXOTH) ? 'x' : '-';
                     mode_str[10] = '\0';
 
                     //get uid and gid
-                    pw = getpwuid(drty_buf.tarasaur_uid);
-                    gr = getgrgid(drty_buf.tarasaur_gid);
+                    pw = getpwuid(drty_buf.uid);
+                    gr = getgrgid(drty_buf.gid);
 
                     //get and format time strings
                     //mtime
-                    tm = localtime(&drty_buf.tarasaur_mtim.tv_sec);
+                    tm = localtime(&drty_buf.mtime.tv_sec);
                     if(tm == NULL){
                         fprintf(stderr, "Failed getting mtime");
-                        exit(TOC_FAIL);
+                        exit(TARASAUR_ERR_TOC);
                     }
 
                     strftime(mtime_buf, sizeof(mtime_buf), "%Y-%m-%d %H:%M:%S %Z", tm);
 
                     //atime
-                    tm = localtime(&drty_buf.tarasaur_atim.tv_sec);
+                    tm = localtime(&drty_buf.atime.tv_sec);
                     if(tm == NULL){
                         fprintf(stderr, "Failed getting atime");
-                        exit(TOC_FAIL);
+                        exit(TARASAUR_ERR_TOC);
                     }
 
                     strftime(atime_buf, sizeof(atime_buf), "%Y-%m-%d %H:%M:%S %Z", tm);
@@ -512,7 +512,7 @@ int main(int argc, char *argv[]){
                     printf("\t\t%-16s%s\n", "mode:", mode_str);
                     printf("\t\t%-16s%s\n", "user:", pw ? pw->pw_name : "UKNOWN");
                     printf("\t\t%-16s%s\n", "group:", gr ? gr->gr_name : "UKNOWN");
-                    printf("\t\t%-16s%zu\n", "size:", drty_buf.tarasaur_size);
+                    printf("\t\t%-16s%zu\n", "size:", drty_buf.size);
                     printf("\t\t%-16s%s\n", "mtime:", mtime_buf);
                     printf("\t\t%-16s%s\n", "atime:", atime_buf);
                     printf("\t\t%-16s0x%08x\n", "crc32 header:", drty_buf.crc32_header);
@@ -558,28 +558,28 @@ int main(int argc, char *argv[]){
                 if(read(fd_archive, &drty_buf, sizeof(drty_buf)) != sizeof(drty_buf)){ 
                     fprintf(stderr, "Failed to read directory for file: %d\n", i);
                     free(crc_data_buf);
-                    exit(READ_FAIL);
+                    exit(TARASAUR_ERR_READ);
                 }
 
                 
                 //exit if offset is wrong
-                if(lseek(fd_archive, drty_buf.tarasaur_data_offset, SEEK_SET) == -1){
+                if(lseek(fd_archive, drty_buf.data_offset, SEEK_SET) == -1){
                     fprintf(stderr, "error parsing file data\n");
                     exit(EXIT_FAILURE);
                 }
 
 
                 //read member data into buffer
-                crc_data_buf = malloc(drty_buf.tarasaur_size);
+                crc_data_buf = malloc(drty_buf.size);
                 if(!crc_data_buf){
                     fprintf(stderr, "Failed to allocate data:\n");
                     free(crc_data_buf);
-                    exit(READ_FAIL);
+                    exit(TARASAUR_ERR_READ);
                 }
-                if(read(fd_archive, crc_data_buf, drty_buf.tarasaur_size) != (ssize_t)drty_buf.tarasaur_size){
+                if(read(fd_archive, crc_data_buf, drty_buf.size) != (ssize_t)drty_buf.size){
                     fprintf(stderr, "Failed to read member size of file: %d\n", i);
                     free(crc_data_buf);
-                    exit(READ_FAIL);
+                    exit(TARASAUR_ERR_READ);
                 }
 
 
@@ -592,14 +592,14 @@ int main(int argc, char *argv[]){
 
                 //calculate crc32_header
                 header_sum = crc32(0L, (const Bytef *)&drty_buf, sizeof(drty_buf));
-                data_sum = crc32(0L, crc_data_buf, drty_buf.tarasaur_size);
+                data_sum = crc32(0L, crc_data_buf, drty_buf.size);
 
                 //restore headers to original values
                 drty_buf.crc32_header = stored_crc_h;
                 drty_buf.crc32_data = stored_crc_d;
 
                 
-                strncpy(name_buf, drty_buf.tarasaur_name, TARASAUR_MAX_NAME_LEN); //copy file name
+                strncpy(name_buf, drty_buf.name, TARASAUR_MAX_NAME_LEN); //copy file name
 
                 //print validation results
                 printf("Archive member: %s\n", name_buf);
